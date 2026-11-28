@@ -1,0 +1,10 @@
+diff --git a/arch/arm64/Kconfig b/arch/arm64/Kconfig
+index 25be62f5881..f5ebf3de551 100644
+--- a/arch/arm64/Kconfig
++++ b/arch/arm64/Kconfig
+@@ -1337,3 +1337,5 @@ config BERYLLIUM
+ 	default n
+ 	help
+ 	 specific this is e10 kernel, and decrease dtb size.
++
++source "techpack/Kconfig"

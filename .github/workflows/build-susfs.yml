@@ -83,6 +83,19 @@ jobs:
         with:
           path: this-repo
 
+      - name: Overlay vendor techpack (audio)
+        run: |
+          # dipper-q-oss 这个开源 drop 把 techpack/audio 整个删了（只剩 stub），
+          # 而 MIUI 的 /vendor/lib/modules 音频模块依赖其中的 afe/q6/apr/soundwire 符号。
+          # 这里用 LineageOS 17.1（同机型 Android 10）的 Q 代 techpack/audio 覆盖进去。
+          rm -rf techpack/audio
+          cp -a this-repo/techpack/. techpack/
+          echo "--- techpack/ ---"
+          ls techpack/
+          echo "--- techpack/audio 文件数: $(find techpack/audio -type f | wc -l) ---"
+          echo "--- 关键文件 —— "
+          ls techpack/audio/soc/soundwire.c techpack/audio/dsp/q6afe.c techpack/audio/Kconfig
+
       - name: Merge defconfig
         run: |
           cat arch/arm64/configs/${{ env.kernel_defconfig }} \
