@@ -34,6 +34,24 @@
 
 `patches/ksu-49-compat.patch`（SukiSU 侧）在 PE 线基础上新增 `current_sid()` 兼容 shim（4.9 `objsec.h` 无此 helper，SukiSU `selinux.c` 依赖它做 zygote/init 域判定）。
 
+## 关键适配：dtb `fsmgr_flags`（不改必 bootloop）
+
+`patches/0006-dts-fsmgr-wait.patch` 把 `arch/arm64/boot/dts/qcom/sdm845.dtsi` 里 `/firmware/android/fstab/{system,vendor}` 的 `fsmgr_flags` 从 `"wait,verify"` 改为 `"wait"`。
+
+**为什么必须**：开源树 drop 保留的是 Android 7 时代的 legacy dm-verity 挂载标志，而 MIUI（Android 10）该分区完整性由 AVB/vbmeta 链式校验把关，MIUI 官方 boot.img 的 dtb 里就是 `"wait"`。若沿用 `"wait,verify"`，first-stage init 会拿 dm-verity 去校验被 TWRP/卡刷改过（或根本没有 legacy verity 尾部）的 `/system`、`/vendor`，校验失败 → 挂载失败 → 启动失败，最终被 bootloader 弹回 fastboot（表现为 `fastboot boot/flash` 都显示 OKAY，但几秒后又回到 fastboot，adb 永不出现）。
+
+实机定位方法（保留备查）：
+
+```bash
+# 1. 从 ROM 包原始 boot.img 和自建镜像里各自抠 dtb 链，比对设备所需 dtb 的 root props
+#    设备实际匹配项：msm-id=321,131073  board-id=55,0  model="Dipper new MP v2.1"
+# 2. 唯一功能性差异 = fsmgr_flags  ("wait" vs "wait,verify")
+# 3. 等长替换验证（不改 dtb 结构直接试）："wait,verify\0" -> "wait\0"+7*"\0"
+#    fastboot boot 后若 adb 出现即证伪/证实
+```
+
+配套实测：内核侧（SukiSU/SUSFS/config/dtb 集合）全部无罪——用「自建 Image.gz + 原厂 dtb 链」的混合镜像能正常启动，反向只改 `fsmgr_flags` 的单点镜像也能正常启动，两者交叉验证后定位到该标志。
+
 ## 产物与刷入
 
 文件命名（含四要素：设备、内核版本、SukiSU 版本、UTC 时间戳）：

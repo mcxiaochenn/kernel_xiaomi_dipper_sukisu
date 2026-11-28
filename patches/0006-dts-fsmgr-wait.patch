@@ -1,0 +1,22 @@
+diff --git a/arch/arm64/boot/dts/qcom/sdm845.dtsi b/arch/arm64/boot/dts/qcom/sdm845.dtsi
+index 7f97a6d5b38..921f499a906 100644
+--- a/arch/arm64/boot/dts/qcom/sdm845.dtsi
++++ b/arch/arm64/boot/dts/qcom/sdm845.dtsi
+@@ -503,7 +503,7 @@
+ 					dev = "/dev/block/platform/soc/1d84000.ufshc/by-name/system";
+ 					type = "ext4";
+ 					mnt_flags = "ro,barrier=1,discard";
+-					fsmgr_flags = "wait,verify";
++					fsmgr_flags = "wait";
+ 					status = "ok";
+ 				};
+ 				vendor {
+@@ -511,7 +511,7 @@
+ 					dev = "/dev/block/platform/soc/1d84000.ufshc/by-name/vendor";
+ 					type = "ext4";
+ 					mnt_flags = "ro,barrier=1,discard";
+-					fsmgr_flags = "wait,verify";
++					fsmgr_flags = "wait";
+ 					status = "ok";
+ 				};
+ 			};
