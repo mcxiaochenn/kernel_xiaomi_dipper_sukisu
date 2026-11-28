@@ -1,9 +1,6 @@
-feat(naming): 内核 release 串去 -dirty，产物名带作者/SukiSU/SUSFS 描述
+fix(naming): export LOCALVERSION= 以去掉 release 串尾部的 "+"
 
-- fragment 固定 CONFIG_LOCALVERSION="-perf-gdcfb1676" 且关掉
-  CONFIG_LOCALVERSION_AUTO：CI 里打了 patch、盖了 techpack，工作区是脏的，
-  setlocalversion 会拼出 -g<sha>-dirty，现在 uname -r 稳定为
-  4.9.186-perf-gdcfb1676
-- 产物名改为 boot_dipper-<ver>-by-<author>-sukisu-<ksu>-susfs-<susfs_ver>-<ts>Z
-- workflow env 增加 author / susfs_version，release 正文同步
-- README 更新命名规范与 release 串说明
+scripts/setlocalversion 在 CONFIG_LOCALVERSION_AUTO=n 时，若 make 级 LOCALVERSION
+变量未设置且当前提交不在 tag 上，会往结果尾部再拼一个 "+"（v1.0.1 产物名里
+出现 4.9.186-perf-gdcfb1676+ 就是这个原因）。CI 的 export flags 步骤显式
+export LOCALVERSION=（空值也算已设置），该分支即被跳过。

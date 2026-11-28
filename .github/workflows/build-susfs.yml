@@ -172,6 +172,11 @@ jobs:
       - name: export flags
         run: |
           echo "flags=O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-android-" | tee -a "$GITHUB_ENV"
+          # 关键：把 LOCALVERSION 显式设为空。
+          # scripts/setlocalversion 在 CONFIG_LOCALVERSION_AUTO=n 时，只要 make 的
+          # LOCALVERSION 变量未被设置（且不在某个 tag 上）就会往 release 串尾巴加一个 "+"。
+          # 这里显式 export 出来（即使为空），分支判据变成「已设置」，"+"" 就不会再被追加。
+          echo "LOCALVERSION=" >> "$GITHUB_ENV"
 
       - name: Make defconfig
         # HOSTCC 加 -fcommon：runner 自带 gcc 13 默认 -fno-common，老内核 dtc 的
