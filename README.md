@@ -76,6 +76,25 @@ for x in /sys/bus/msm_subsys/devices/*/name; do echo -n "$(cat $x)="; cat "$(dir
 
 风险与边界：CRC 放宽后模块按符号名绑定，若 MIUI 私有补丁真的改过某个模块用到的**结构体布局**，可能出现运行期异常。本机实测音频/WiFi 正常；如遇异常，可回归「用本树 `make modules` 编译的 `.ko` 覆盖 `/vendor/lib/modules`」的方案。
 
+## 关键适配：补回 techpack SoundWire 通用 API（否则音频模块链断）
+
+`patches/0008-techpack-swr-generic-api.patch` 往内核里补回 `techpack/audio/soc/soundwire.c` + `soc/regmap-swr.c` + `include/soc/soundwire.h`（取自 **`dipper-p-oss` 分支**，同机型 Android 9 的完整 techpack/audio）。
+
+**为什么必须**：`dipper-q-oss` 这个开源 drop 把 `techpack/audio/` 整个删了（仓库 `.gitignore` 里写着 `techpack/audio/`，目录只剩 `techpack/stub`），只有 P/O 分支才带这份厂商音频代码。而 `soundwire.c` 导出的 `swr_read`/`swr_write`/`swr_connect_port`/`swr_driver_register`/… 正是 `/vendor/lib/modules` 里 `snd-soc-wsa881x.ko` 依赖的符号。
+
+后果链（实机确认）：
+
+```
+wsa881x.ko 缺 swr_* 符号 → 加载失败
+  → modules.dep 依赖链中断（snd-soc-sdm845 依赖 wcd934x→swr-wcd-ctrl→mbhc→wcd9xxx→wsa881x→wcd-core）
+  → 音频 ASoC 驱动全都不注册 → audio HAL 初始化失败 → audioserver TimeCheckThread 反复 abort
+  → ADSP 始终不被拉起（adsp = OFFLINING），每 9 秒一次重启
+```
+
+`lsmod` 判据：健康状态下应有 12 个模块（`wlan`/`exfat`/`snd_soc_sdm845`/`snd_soc_wcd934x`/`swr_wcd_ctrl`/`snd_soc_wcd_mbhc`/`snd_soc_wcd9xxx`/`snd_soc_wsa881x`/`wcd_core`/`snd_soc_wcd_spi`/`wcd_dsp_glink`/`pinctrl_wcd`），缺一个 audio 模块就整链断。
+
+为什么 ABI 风险可控：dipper 的 `dipper-audio-overlay.dtsi` 里 `qcom,wsa-max-devs = <0>`（这台机器**没有** WSA881x 扬声器放大器），`snd-soc-wsa881x.ko` 只是依赖链上的空壳、绑定不到任何设备，所以它只**需要符号能被解析**，运行期几乎不会真的调用 P 代实现。真正出声的是 SLIMbus 上的 WCD9340（`snd-soc-wcd934x.ko`，走 `CONFIG_SLIMBUS_MSM_NGD=y` 内建总线）。
+
 ## 产物与刷入
 
 文件命名（含四要素：设备、内核版本、SukiSU 版本、UTC 时间戳）：
