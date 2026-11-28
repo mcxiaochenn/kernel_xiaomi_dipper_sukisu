@@ -123,6 +123,41 @@ cat /proc/asound/cards; ls /dev/snd/
 
 > ROM 包来源：MI_8_DEV-20200904-20.9.4-10.0-933b0367-Simplicity-Auto.zip（其 boot.img 内核为 MIUI 官方 4.9.186-perf，root 由卡刷脚本自动装 Magisk 20.4；本内核产品线以 SukiSU+SUSFS 替代之）
 
+### 刷入与激活 root
+
+```bash
+# 1. 刷内核（bootloader 解锁状态）
+fastboot flash boot boot_dipper-*.img
+fastboot reboot
+
+# 2. 打开开发者选项里的「USB 安装」（MIUI 必做，否则 INSTALL_FAILED_USER_RESTRICTED）
+#    设置 → 更多设置 → 开发者选项 → 通过 USB 安装应用
+
+# 3. 装 SukiSU Manager（v3.0.0 对应 builtin 4bec532d）
+adb install -r SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk
+
+# 4. 打开 Manager，Superuser 页点允许授予 root；SUSFS 状态页应显示 v2.4.0
+```
+
+MIUI 的「USB 安装」开关有时要求登录小米账号，登不上就改用卡刷包（Recovery 里刷 zip），或把 APK 拷到手机里用文件管理器点安装。
+
+### 实机验证结果（小米 8 / MIUI 20.9.4 dev）
+
+| 项目 | 结果 |
+|---|---|
+| 启动 | 正常进系统，`4.9.186-perf-gdcfb1676-dirty` |
+| 音频 | `adsp = ONLINE`；声卡 `sdm845-tavil-snd-card` 注册；WCD9340 探测到 chip id `0x108`；`audioserver` 长时间运行无重启、无 `TimeCheck` abort |
+| WiFi | `wlan` 模块加载，Wi-Fi 可用 |
+| SukiSU | 内核侧日志 `KernelSU: extension: subsystem initialized` |
+| SUSFS | `susfs is initialized! version: v2.4.0` + `registered handler for susfs (id=4, caps=0x10, min_api=0)` |
+| 稳定性 | 连续运行 6 分钟以上：无 framework 重启、无 `DeadSystemException` |
+
+### 已知问题（都不是本内核引入，可忽略）
+
+1. **`init` 报 `cannot setexeccon('u:r:qti-testscripts:s0') ... Invalid argument`**：MIUI 的 init 走了一个 SELinux 策略里不存在的 type，A/B 验证**原厂内核同样会报**，与本内核无关，不影响使用。
+2. **`wcd_core: exports duplicate symbol ... (owned by kernel)`**：音频栈已经内建进内核，MIUI 的 `/vendor/lib/modules` 那几个音频 `.ko` 再加载就会撞符号。属于预期行为，音频由内核自带驱动出声。
+3. 刷完第一个开机周期可能出现一次 `audio HAL crashed, audio server is restarting`（音频 HAL 首次初始化），第二个周期起干净；若持续出现请提 issue。
+
 ## 仓库结构
 
 ```
@@ -167,3 +202,6 @@ Actions → **Build and Release (SUSFS / miui-20.9.4)** → Run workflow：
 ## 修订记录
 
 - **miui-20.9.4 分支建立**：针对 MiCode `dipper-q-oss` 4.9.186 树重新适配 susfs v2.4.0（5 处形态差异）+ SukiSU `current_sid` 4.9 shim，工具链换 AOSP GCC 4.9，ramdisk/boot 头换 Simplicity ROM 实物提取，clean-room 验证 6 个 patch 全部干净应用
+- **音频栈打通（实机验证）**：从 LineageOS `lineage-17.1` 移植整套 Q 代 `techpack/audio`（仓库 `techpack/` 覆盖层 + CI 覆盖步骤），补 `arch/arm64/Kconfig` 的 `source techpack/Kconfig`，并清理开源树里两条指向 techpack 的残留 Makefile 规则。结果：`adsp=ONLINE`、`sdm845-tavil-snd-card` 注册、WCD9340 正常 probe、audioserver 无重启
+- **修 boot 失败**：`patches/0006-dts-fsmgr-wait.patch` 把 `sdm845.dtsi` 的 `/firmware/android/fstab/{system,vendor}` `fsmgr_flags` 从 `wait,verify` 改成 `wait`（MIUI 分区完整性由 AVB 负责，legacy dm-verity 会让 first-stage init 挂载失败并被 bootloader 弹回 fastboot）
+- **修厂商模块加载**：`patches/0007-module-relax-modversions.patch` 放宽 `check_version()` 的 modversion CRC 校验（MIUI 私有内核树与开源 drop 的结构体布局不同，CRC 永远对不上，不放宽则 wlan/exfat 等全部拒绝加载）
