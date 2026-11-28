@@ -1,0 +1,38 @@
+diff --git a/kernel/module.c b/kernel/module.c
+index 1277bdfb2e8..de02f9a4ae7 100644
+--- a/kernel/module.c
++++ b/kernel/module.c
+@@ -1268,6 +1268,8 @@ static unsigned long maybe_relocated(unsigned long crc,
+ 	return crc;
+ }
+ 
++static unsigned int modversion_mismatch_logged;
++
+ static int check_version(Elf_Shdr *sechdrs,
+ 			 unsigned int versindex,
+ 			 const char *symname,
+@@ -1306,9 +1308,21 @@ static int check_version(Elf_Shdr *sechdrs,
+ 	return 1;
+ 
+ bad_version:
+-	pr_warn("%s: disagrees about version of symbol %s\n",
+-	       mod->name, symname);
+-	return 0;
++	/*
++	 * The MIUI kernel tree this device ships with is not the open-source
++	 * drop: private features (RTMM/MILLET/KTRACE/KPERFEVENTS) change core
++	 * struct layouts, so the vendor modules in /vendor/lib/modules carry
++	 * modversion CRCs that can never match this kernel's. The physical ABI
++	 * is still compatible; refusing to load them kills audio (ADSP never
++	 * boots), WiFi and exfat. Warn and accept instead.
++	 */
++	if (modversion_mismatch_logged < 32) {
++		modversion_mismatch_logged++;
++		pr_warn("%s: ignoring modversion mismatch on symbol %s (module %lx, kernel %lx)\n",
++			mod->name, symname, versions[i].crc,
++			maybe_relocated(*crc, crc_owner));
++	}
++	return 1;
+ }
+ 
+ static inline int check_modstruct_version(Elf_Shdr *sechdrs,

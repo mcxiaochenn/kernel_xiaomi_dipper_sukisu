@@ -52,6 +52,30 @@
 
 配套实测：内核侧（SukiSU/SUSFS/config/dtb 集合）全部无罪——用「自建 Image.gz + 原厂 dtb 链」的混合镜像能正常启动，反向只改 `fsmgr_flags` 的单点镜像也能正常启动，两者交叉验证后定位到该标志。
 
+## 关键适配：放宽厂商模块 modversion 校验（不改必无音频/无 WiFi）
+
+`patches/0007-module-relax-modversions.patch` 把 `kernel/module.c` 的 `check_version()` 在 CRC 不一致时的行为从「拒绝加载」改成「告警并接受」（累计只打 32 条日志避免刷屏）。
+
+**为什么必须**：`/vendor/lib/modules/` 下 14 个 `.ko`（`wcd-core`、`snd-soc-wcd934x`、`wcd-dsp-glink`、`qca_cld3_wlan`、`exfat` 等）是 MIUI 用**私有内核树**编译的。MIUI 私有补丁（`CONFIG_RTMM`/`MILLET`/`KTRACE`/`KPERFEVENTS` 等，开源 drop 里根本没有对应 Kconfig）改动了核心结构布局，导致 `module_layout` 等符号的 CRC 与开源树编译的内核永远对不上。MIUI 内核里这些模块能加载，是因为它就是那棵树编的。
+
+现象链（实机确认）：模块全部加载失败 → 音频 ASoC 驱动没注册 → ADSP 子系统始终不被 `subsys_get("adsp")` 拉起（`adsp = OFFLINING`，dmesg 无 `adsp: loading from ...`）→ `audioserver` 的 `TimeCheckThread` 报 `TimeCheck timeout for IAudioFlinger command 22` 反复 abort → 每 9 秒重启一次。WiFi（`wlan` 模块）与 exfat 同样失效。
+
+判定方法（A/B 对照，保留备查）：
+
+```bash
+# 厂商模块的 vermagic 里嵌的是 MIUI 的 release 串
+for m in /vendor/lib/modules/*.ko; do grep -a -o '4\.9\.186[^ ]*' "$m" | head -1; done
+# 4.9.186-perf-g83532fd   ← MIUI 内部 commit，开源树不存在（本树是 gdcfb1676）
+
+dmesg | grep -i 'disagrees about version of symbol'
+# wcd-core: disagrees about version of symbol module_layout ...
+
+# 对照：原厂内核下 adsp 是 ONLINE，audioserver 零重启
+for x in /sys/bus/msm_subsys/devices/*/name; do echo -n "$(cat $x)="; cat "$(dirname $x)/state"; done
+```
+
+风险与边界：CRC 放宽后模块按符号名绑定，若 MIUI 私有补丁真的改过某个模块用到的**结构体布局**，可能出现运行期异常。本机实测音频/WiFi 正常；如遇异常，可回归「用本树 `make modules` 编译的 `.ko` 覆盖 `/vendor/lib/modules`」的方案。
+
 ## 产物与刷入
 
 文件命名（含四要素：设备、内核版本、SukiSU 版本、UTC 时间戳）：
