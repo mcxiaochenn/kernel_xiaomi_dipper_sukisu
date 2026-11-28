@@ -109,9 +109,14 @@ cat /proc/asound/cards; ls /dev/snd/
 
 ## 产物与刷入
 
-文件命名（含四要素：设备、内核版本、SukiSU 版本、UTC 时间戳）：
+文件命名（设备 + 内核版本 + 作者 + SukiSU + SUSFS + UTC 时间戳）：
 
-`boot_dipper-<内核版本>-sukisu-susfs-<SukiSU版本>-<UTC时间戳>`
+```
+boot_dipper-<内核版本>-by-<作者>-sukisu-<SukiSU版本>-susfs-<SUSFS版本>-<UTC时间戳>Z
+例：boot_dipper-4.9.186-perf-gdcfb1676-by-mcxiaochenn-sukisu-4bec532d-susfs-v2.4.0-20261129-0110Z.img
+```
+
+内核 release 串被 `config/ksu-susfs.fragment` 里的 `CONFIG_LOCALVERSION="-perf-gdcfb1676"` + 关掉 `CONFIG_LOCALVERSION_AUTO` 固定下来，`uname -r` 稳定输出 `4.9.186-perf-gdcfb1676`，不会再带 setlocalversion 的 `-dirty`。
 
 | 产物 | 用法 |
 |---|---|

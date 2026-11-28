@@ -1,4 +1,9 @@
-docs: 记录音频打通与实机验证结果
+feat(naming): 内核 release 串去 -dirty，产物名带作者/SukiSU/SUSFS 描述
 
-- README 补刷入/激活 root 步骤、实机验证表、三条已知问题
-- 修订记录补 0006/0007/techpack 三块
+- fragment 固定 CONFIG_LOCALVERSION="-perf-gdcfb1676" 且关掉
+  CONFIG_LOCALVERSION_AUTO：CI 里打了 patch、盖了 techpack，工作区是脏的，
+  setlocalversion 会拼出 -g<sha>-dirty，现在 uname -r 稳定为
+  4.9.186-perf-gdcfb1676
+- 产物名改为 boot_dipper-<ver>-by-<author>-sukisu-<ksu>-susfs-<susfs_ver>-<ts>Z
+- workflow env 增加 author / susfs_version，release 正文同步
+- README 更新命名规范与 release 串说明

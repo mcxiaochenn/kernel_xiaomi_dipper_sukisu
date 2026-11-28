@@ -17,6 +17,10 @@ env:
   kernel_commit: dcfb1676925aec83b06ae04fd8ca989ced75067c
   kernel_defconfig: dipper_user_defconfig
   device: dipper
+  # 产物命名里的作者标识
+  author: mcxiaochenn
+  # SUSFS 版本（写进产物名与 release 说明）
+  susfs_version: v2.4.0
   anykernel3_commit: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
   # AOSP GCC 4.9 prebuilt（LineageOS 镜像；与 MIUI 原厂构建同款工具链时代）
   gcc_branch: lineage-18.1
@@ -204,7 +208,7 @@ jobs:
           KERNEL_RELEASE=$(cat out/include/config/kernel.release)
           KSU_DESC=$(git -C KernelSU describe --tags --always | tr '/' '-')
           BUILD_TS=$(date -u +%Y%m%d-%H%M)
-          PREFIX="boot_dipper-${KERNEL_RELEASE}-sukisu-susfs-${KSU_DESC}-${BUILD_TS}Z"
+          PREFIX="boot_dipper-${KERNEL_RELEASE}-by-${author}-sukisu-${KSU_DESC}-susfs-${susfs_version}-${BUILD_TS}Z"
           {
             echo "KERNEL_RELEASE=$KERNEL_RELEASE"
             echo "KSU_DESC=$KSU_DESC"
@@ -291,15 +295,17 @@ jobs:
           name: ${{ inputs.release_tag }}
           body: |
             分支: miui-20.9.4
+            作者: ${{ env.author }} (https://github.com/${{ env.author }})
             设备: ${{ env.device }} (Xiaomi Mi 8 / dipper)
             ROM: MIUI 20.9.4 dev（Simplicity-Auto 20200904，线刷底包 V12.5.2.0.QEACNXM）内核 ${{ env.KERNEL_RELEASE }}
-            内核源: MiCode/Xiaomi_Kernel_OpenSource@dcfb1676 (dipper-q-oss)
+            内核源: MiCode/Xiaomi_Kernel_OpenSource@dcfb1676 (dipper-q-oss) + LineageOS 17.1 techpack/audio
             SukiSU: ${{ env.KSU_DESC }} (https://github.com/SukiSU-Ultra/SukiSU-Ultra/commit/${{ env.ksu_ref }})
-            SUSFS: v2.4.0（内核树侧 patches/susfs-49-v2.4.0.patch，KSU 侧 builtin 自带）
+            SUSFS: ${{ env.susfs_version }}（内核树侧 patches/susfs-49-v2.4.0.patch，KSU 侧 builtin 自带）
             工具链: AOSP GCC 4.9
             编译耗时: ${{ env.build_seconds }}s
 
-            文件命名: boot_dipper-<内核版本>-sukisu-susfs-<SukiSU版本>-<UTC时间戳>
+            文件命名: boot_dipper-<内核版本>-by-${{ env.author }}-sukisu-<SukiSU版本>-susfs-${{ env.susfs_version }}-<UTC时间戳>Z
+            本版内核 release 串已固定为 `${{ env.KERNEL_RELEASE }}`（去掉了 setlocalversion 的 `-dirty` 后缀）。
 
             产物:
             - `${{ env.ARTIFACT_PREFIX }}.zip` — AnyKernel3 卡刷包（recovery 刷入）

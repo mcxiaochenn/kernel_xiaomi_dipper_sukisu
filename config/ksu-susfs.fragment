@@ -58,3 +58,10 @@ CONFIG_SND_SOC_TAS2557=y
 CONFIG_TAS2557_CODEC=y
 CONFIG_TAS2557_MISC=y
 CONFIG_TAS2557_REGMAP=y
+# ---------------------------------------------------------------------------
+# 内核 release 串固定成 4.9.186-perf-gdcfb1676（去掉 -dirty）
+# 开源树默认 LOCALVERSION_AUTO=y，setlocalversion 会拿 git describe 拼 "-g<sha>"，
+# 而 CI 里打了 patch、覆盖了 techpack，工作区是脏的，又会追加 "-dirty"。
+# 这里直接写死 localversion 并关掉 AUTO：uname -r 稳定为 4.9.186-perf-gdcfb1676。
+# CONFIG_LOCALVERSION_AUTO is not set
+CONFIG_LOCALVERSION="-perf-gdcfb1676"
