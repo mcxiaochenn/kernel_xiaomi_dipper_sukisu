@@ -1,0 +1,29 @@
+diff --git a/arch/arm64/Kconfig b/arch/arm64/Kconfig
+index 25be62f5881..f5ebf3de551 100644
+--- a/arch/arm64/Kconfig
++++ b/arch/arm64/Kconfig
+@@ -1337,3 +1337,5 @@ config BERYLLIUM
+ 	default n
+ 	help
+ 	 specific this is e10 kernel, and decrease dtb size.
++
++source "techpack/Kconfig"
+diff --git a/drivers/base/regmap/Makefile b/drivers/base/regmap/Makefile
+index 2822b297481..609e4c84f48 100644
+--- a/drivers/base/regmap/Makefile
++++ b/drivers/base/regmap/Makefile
+@@ -10,4 +10,3 @@ obj-$(CONFIG_REGMAP_SPI) += regmap-spi.o
+ obj-$(CONFIG_REGMAP_SPMI) += regmap-spmi.o
+ obj-$(CONFIG_REGMAP_MMIO) += regmap-mmio.o
+ obj-$(CONFIG_REGMAP_IRQ) += regmap-irq.o
+-obj-$(CONFIG_REGMAP_SWR) += regmap-swr.o
+diff --git a/sound/soc/codecs/Makefile b/sound/soc/codecs/Makefile
+index 6716c89a3c8..b08cbe070f2 100644
+--- a/sound/soc/codecs/Makefile
++++ b/sound/soc/codecs/Makefile
+@@ -441,5 +441,4 @@ obj-$(CONFIG_SND_SOC_WM_HUBS)	+= snd-soc-wm-hubs.o
+ obj-$(CONFIG_SND_SOC_MAX9877)	+= snd-soc-max9877.o
+ obj-$(CONFIG_SND_SOC_MAX98504)	+= snd-soc-max98504.o
+ obj-$(CONFIG_SND_SOC_TPA6130A2)	+= snd-soc-tpa6130a2.o
+-obj-$(CONFIG_SND_SOC_TAS2557)    += snd-soc-tas2557.o
+ obj-$(CONFIG_SND_SOC_AW8896)	+= snd-soc-aw8896.o

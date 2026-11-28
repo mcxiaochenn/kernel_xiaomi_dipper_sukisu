@@ -1,0 +1,8 @@
+fix(techpack): 修掉开源树里指向 techpack 的两条残留 Makefile 规则
+
+开源 drop 里 drivers/base/regmap/Makefile 还挂着 obj-\ +=
+regmap-swr.o、sound/soc/codecs/Makefile 还挂着 tas2557 规则，但对应 .c 在
+Q 树里根本不存在（它们本来在 techpack/audio 里）。补上 techpack 后两处都在
+techpack 侧构建，内核侧这条规则反而会报 No rule to make target。
+
+同时 arch/arm64/Kconfig 加 source techpack/Kconfig。
