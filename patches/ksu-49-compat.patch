@@ -123,7 +123,7 @@ index fe65337a..d148ab4f 100644
  #include <linux/sort.h>
  #include <linux/string.h>
 diff --git a/kernel/kernel_compat.h b/kernel/kernel_compat.h
-index 8493a7ac..c82fd7e1 100644
+index 8493a7ac..bb433a00 100644
 --- a/kernel/kernel_compat.h
 +++ b/kernel/kernel_compat.h
 @@ -169,6 +169,15 @@ static inline void *ksu_kvmalloc_array(size_t n, size_t size, gfp_t flags)
@@ -142,13 +142,16 @@ index 8493a7ac..c82fd7e1 100644
  #endif
  
  // for supercalls.c fd install tw
-@@ -206,6 +215,16 @@ static inline struct task_security_struct *selinux_cred(const struct cred *cred)
+@@ -206,6 +215,19 @@ static inline struct task_security_struct *selinux_cred(const struct cred *cred)
  }
  #endif
  
 +#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 1, 0) && !defined(current_sid)
 +// 4.9 (and older objsec.h) lacks current_sid(); same semantics as upstream
-+// 5.2+ include/linux/... objsec.h helper: the SID of current's task_security_struct.
++// 5.2+ objsec.h helper: the SID of current's task_security_struct.
++// objsec.h pull-in is required here: task_security_struct is otherwise an
++// incomplete type at this point (Makefile ccflags carry the selinux include dir).
++#include "objsec.h"
 +static inline u32 current_sid(void)
 +{
 +    const struct task_security_struct *tsec = selinux_cred(current_cred());
@@ -159,7 +162,7 @@ index 8493a7ac..c82fd7e1 100644
  #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 15, 0)
  __weak void groups_sort(struct group_info *group_info)
  {
-@@ -277,7 +296,7 @@ __weak void groups_sort(struct group_info *group_info)
+@@ -277,7 +299,7 @@ __weak void groups_sort(struct group_info *group_info)
  #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
  #define KSU_CAN_USE_CPU_SPOOF
  #endif
