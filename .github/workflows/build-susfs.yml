@@ -1,4 +1,4 @@
-name: Build and Release (SUSFS / miui-20.9.4)
+name: Build and Release (SUSFS)
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ on:
         required: false
         default: ""
       release_tag:
-        description: "发布 tag（如 miui-20.9.4-susfs-v1.0.0），留空只出 artifact 不发布"
+        description: "发布 tag（如 miui-12.5.2-susfs-v1.0.0），留空只出 artifact 不发布"
         required: false
         default: ""
 
@@ -27,7 +27,7 @@ env:
 
 jobs:
   build:
-    name: Build kernel (SUSFS / miui-20.9.4)
+    name: Build kernel (SUSFS)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -194,7 +194,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "## 构建信息（SUSFS 线 / miui-20.9.4）"
+            echo "## 构建信息（SUSFS 线 / ${{ github.ref_name }}）"
             echo "- ROM: MIUI 20.9.4 dev（Simplicity-Auto，内核 4.9.186-perf）"
             echo "- 内核: \`${{ env.kernel_repository }}@${{ env.kernel_commit }}\` (\`dipper-q-oss\`)"
             echo "- SukiSU: \`SukiSU-Ultra/SukiSU-Ultra@${ksu_short}\`"
@@ -299,7 +299,7 @@ jobs:
           tag_name: ${{ inputs.release_tag }}
           name: ${{ inputs.release_tag }}
           body: |
-            分支: miui-20.9.4
+            分支: ${{ github.ref_name }}
             作者: ${{ env.author }} (https://github.com/${{ env.author }})
             设备: ${{ env.device }} (Xiaomi Mi 8 / dipper)
             ROM: MIUI 20.9.4 dev（Simplicity-Auto 20200904，线刷底包 V12.5.2.0.QEACNXM）内核 ${{ env.KERNEL_RELEASE }}

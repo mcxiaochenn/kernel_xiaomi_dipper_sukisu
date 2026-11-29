@@ -1,8 +1,22 @@
-# kernel_xiaomi_dipper_sukisu — miui-20.9.4 分支
+# kernel_xiaomi_dipper_sukisu — miui-12.5.2 分支
 
-为 **MIUI 20.9.4 dev（dipper / 小米 8，Simplicity-Auto 20200904，线刷底包 `dipper_images_V12.5.2.0.QEACNXM`）** 构建集成 [SukiSU](https://sukisu.org/zh/) + SUSFS 的内核（**4.9.186-perf**），编译、打包、发布全部走 GitHub Actions，本地零编译。
+为 **官方 MIUI 12.5.2 稳定版（dipper / 小米 8，线刷包 `dipper_images_V12.5.2.0.QEACNXM_20211028.0000.00_10.0_cn`）** 构建集成 [SukiSU](https://sukisu.org/zh/) + SUSFS 的内核（**4.9.186-perf**），编译、打包、发布全部走 GitHub Actions，本地零编译。
 
-本分支对应 boot.img 内核实测身份：`Linux version 4.9.186-perf-g83532fd (gcc 4.9.x 20150123 prerelease) #1 SMP PREEMPT Thu Sep 3 23:26:11 CST 2020`。
+本分支对应 boot.img 内核实测身份：`Linux version 4.9.186-perf-g10af704 (builder@c5-miui-ota-bd38.bj) (gcc version 4.9.x 20150123 (prerelease) (GCC) ) #1 SMP PREEMPT Thu Oct 28 15:12:35 CST 2021`
+
+## 与 miui-20.9.4 分支的差异
+
+| | miui-20.9.4（Simplicity） | miui-12.5.2（官方稳定版，本分支） |
+|---|---|---|
+| 目标 ROM | MIUI 20.9.4 dev + Simplicity-Auto | 官方 V12.5.2.0.QEACNXM 线刷包 |
+| 原厂内核 | `4.9.186-perf-g83532fd` | `4.9.186-perf-g10af704` |
+| ramdisk / boot 头 | Simplicity zip 内 `boot.img` | 官方线刷包 `images/boot.img`（ramdisk 796434 字节，os_version 335544652） |
+| cmdline | 带 `androidboot.selinux=permissive` | 不带（官方是 **enforcing**） |
+| dtb `fsmgr_flags` | `wait`（靠 `0006` patch 改） | `wait,verify`（官方原值，**不需要**该 patch） |
+| 内核 patch | 6 个（含 0006） | 5 个（去掉 0006；fsmgr 保持开源树默认的 `wait,verify`，与官方 dtb 一致） |
+
+> 官方内核配置与开源树 `dipper_user_defconfig` 实测只差 21 项（4 项 MIUI 私有 `RTMM`/`KTRACE`/`EXT4_FS_ES_BARRIER`/`SCSI_UFS_MONITOR` + 2 项 value diff），所以其余 patch（KSU hooks、SUSFS、module CRC 放宽、techpack 接线）全部原样复用。
+
 
 - 内核源：[MiCode/Xiaomi_Kernel_OpenSource](https://github.com/MiCode/Xiaomi_Kernel_OpenSource) `dipper-q-oss` 分支（Android Q，基线 `LA.UM.8.3.r1-05800-sdm845.0`，pin 到 `dcfb1676`）
 - SukiSU：[SukiSU-Ultra/SukiSU-Ultra](https://github.com/SukiSU-Ultra/SukiSU-Ultra) `builtin` 分支（手动 hooks 路线，适合非 GKI 4.x 内核）
