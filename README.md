@@ -48,23 +48,11 @@
 
 `patches/ksu-49-compat.patch`（SukiSU 侧）在 PE 线基础上新增 `current_sid()` 兼容 shim（4.9 `objsec.h` 无此 helper，SukiSU `selinux.c` 依赖它做 zygote/init 域判定）。
 
-## 关键适配：dtb `fsmgr_flags`（不改必 bootloop）
+## 不需要 dtb `fsmgr_flags` patch 的原因
 
-`patches/0006-dts-fsmgr-wait.patch` 把 `arch/arm64/boot/dts/qcom/sdm845.dtsi` 里 `/firmware/android/fstab/{system,vendor}` 的 `fsmgr_flags` 从 `"wait,verify"` 改为 `"wait"`。
+`miui-20.9.4`（Simplicity）分支需要 `0006-dts-fsmgr-wait.patch`，把 `sdm845.dtsi` 里 `/firmware/android/fstab/{system,vendor}` 的 `fsmgr_flags` 从 `wait,verify` 改成 `wait`，因为 Simplicity 改过系统分区、没有 legacy verity 元数据。
 
-**为什么必须**：开源树 drop 保留的是 Android 7 时代的 legacy dm-verity 挂载标志，而 MIUI（Android 10）该分区完整性由 AVB/vbmeta 链式校验把关，MIUI 官方 boot.img 的 dtb 里就是 `"wait"`。若沿用 `"wait,verify"`，first-stage init 会拿 dm-verity 去校验被 TWRP/卡刷改过（或根本没有 legacy verity 尾部）的 `/system`、`/vendor`，校验失败 → 挂载失败 → 启动失败，最终被 bootloader 弹回 fastboot（表现为 `fastboot boot/flash` 都显示 OKAY，但几秒后又回到 fastboot，adb 永不出现）。
-
-实机定位方法（保留备查）：
-
-```bash
-# 1. 从 ROM 包原始 boot.img 和自建镜像里各自抠 dtb 链，比对设备所需 dtb 的 root props
-#    设备实际匹配项：msm-id=321,131073  board-id=55,0  model="Dipper new MP v2.1"
-# 2. 唯一功能性差异 = fsmgr_flags  ("wait" vs "wait,verify")
-# 3. 等长替换验证（不改 dtb 结构直接试）："wait,verify\0" -> "wait\0"+7*"\0"
-#    fastboot boot 后若 adb 出现即证伪/证实
-```
-
-配套实测：内核侧（SukiSU/SUSFS/config/dtb 集合）全部无罪——用「自建 Image.gz + 原厂 dtb 链」的混合镜像能正常启动，反向只改 `fsmgr_flags` 的单点镜像也能正常启动，两者交叉验证后定位到该标志。
+本分支不需要：直接解析官方 `images/boot.img` 的 dtb，fstab 的 `fsmgr_flags` 实测就是 `wait,verify`，系统分区带完整 verity 元数据，保持校验反而更正确。所以 patch 列表里没有 0006。
 
 ## 关键适配：放宽厂商模块 modversion 校验（不改必无音频/无 WiFi）
 
@@ -160,22 +148,27 @@ adb install -r SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk
 
 MIUI 的「USB 安装」开关有时要求登录小米账号，登不上就改用卡刷包（Recovery 里刷 zip），或把 APK 拷到手机里用文件管理器点安装。
 
-### 实机验证结果（小米 8 / MIUI 20.9.4 dev）
+### 实机验证结果（小米 8 / 官方 MIUI 12.5.2）
 
 | 项目 | 结果 |
 |---|---|
-| 启动 | 正常进系统，`4.9.186-perf-gdcfb1676-dirty` |
-| 音频 | `adsp = ONLINE`；声卡 `sdm845-tavil-snd-card` 注册；WCD9340 探测到 chip id `0x108`；`audioserver` 长时间运行无重启、无 `TimeCheck` abort |
-| WiFi | `wlan` 模块加载，Wi-Fi 可用 |
-| SukiSU | 内核侧日志 `KernelSU: extension: subsystem initialized` |
-| SUSFS | `susfs is initialized! version: v2.4.0` + `registered handler for susfs (id=4, caps=0x10, min_api=0)` |
-| 稳定性 | 连续运行 6 分钟以上：无 framework 重启、无 `DeadSystemException` |
+| ROM | 官方线刷包 V12.5.2.0.QEACNXM，`sys.boot_completed=1` |
+| 内核 | `4.9.186-perf-gdcfb1676`，`fastboot flash boot` 后 20 秒内 boot_completed=1，一次成功 |
+| SELinux | **Enforcing**（官方强制模式保持；`getenforce` = Enforcing，`verifiedbootstate=orange`、`flash.locked=0` 未回锁） |
+| SukiSU | `KernelSU: feature: feature management initialized`、`extension: registered handler for susfs (id=4, caps=0x10, min_api=0)`、`version_spoof (id=5)` |
+| SUSFS | `susfs is initialized! version: v2.4.0`；enforcing 下 `avc: denied` 仅 8 条且**无一条与 ksu/susfs 相关** |
+| 音频 | `sdm845-tavil-snd-card` 注册（56 个 pcm 设备）；audioserver 仅 boot 阶段重启 1 次 |
+| WiFi | `wlan` 模块正常加载 |
+| 稳定性 | uptime 11 分钟无重启，`DeadSystemException` = 0，`bootanim` = stopped |
 
-### 已知问题（都不是本内核引入，可忽略）
+> 关键结论：官方 ROM 的 SELinux **enforcing** 不需要额外 sepolicy 补丁——KernelSU 走内核内 extension（`precompiled_sepolicy` 里 `ksu` 出现 0 次也能工作），SUSFS 的 hook 在 enforcing 下没有被拒。
 
-1. **`init` 报 `cannot setexeccon('u:r:qti-testscripts:s0') ... Invalid argument`**：MIUI 的 init 走了一个 SELinux 策略里不存在的 type，A/B 验证**原厂内核同样会报**，与本内核无关，不影响使用。
-2. **`wcd_core: exports duplicate symbol ... (owned by kernel)`**：音频栈已经内建进内核，MIUI 的 `/vendor/lib/modules` 那几个音频 `.ko` 再加载就会撞符号。属于预期行为，音频由内核自带驱动出声。
-3. 刷完第一个开机周期可能出现一次 `audio HAL crashed, audio server is restarting`（音频 HAL 首次初始化），第二个周期起干净；若持续出现请提 issue。
+### 已知问题
+
+1. **Manager 装不上（`INSTALL_FAILED_USER_RESTRICTED`）**：官方 MIUI 默认禁止 adb 安装，需要开发者选项里打开「USB 调试（安全设置）」（通常要登录小米账号）。也可以直接把 APK 拷到手机里点装。内核侧 KSU 已就绪，Manager 授权后 root 即可用。
+2. **vendor 音频模块被拒**：本内核把 techpack 音频驱动 builtin，MIUI 的 10 个音频 `.ko` 加载时报 `exports duplicate symbol ... (owned by kernel)`。功能等价（声卡注册、HAL 正常），属预期行为。
+3. **首次开机 adb 接口就绪慢**：线刷后第一次开机，USB 从 MTP-only 切到带 ADB 大约要 9 分钟（首次枚举/授权时机），与本内核无关。
+4. **`init ... cannot setexeccon('u:r:qti-testscripts:s0')`**：MIUI init 自身问题，原厂内核同样会报，可忽略。
 
 ## 仓库结构
 
@@ -223,4 +216,4 @@ Actions → **Build and Release (SUSFS / miui-20.9.4)** → Run workflow：
 - **miui-20.9.4 分支建立**：针对 MiCode `dipper-q-oss` 4.9.186 树重新适配 susfs v2.4.0（5 处形态差异）+ SukiSU `current_sid` 4.9 shim，工具链换 AOSP GCC 4.9，ramdisk/boot 头换 Simplicity ROM 实物提取，clean-room 验证 6 个 patch 全部干净应用
 - **音频栈打通（实机验证）**：从 LineageOS `lineage-17.1` 移植整套 Q 代 `techpack/audio`（仓库 `techpack/` 覆盖层 + CI 覆盖步骤），补 `arch/arm64/Kconfig` 的 `source techpack/Kconfig`，并清理开源树里两条指向 techpack 的残留 Makefile 规则。结果：`adsp=ONLINE`、`sdm845-tavil-snd-card` 注册、WCD9340 正常 probe、audioserver 无重启
 - **修 boot 失败**：`patches/0006-dts-fsmgr-wait.patch` 把 `sdm845.dtsi` 的 `/firmware/android/fstab/{system,vendor}` `fsmgr_flags` 从 `wait,verify` 改成 `wait`（MIUI 分区完整性由 AVB 负责，legacy dm-verity 会让 first-stage init 挂载失败并被 bootloader 弹回 fastboot）
-- **修厂商模块加载**：`patches/0007-module-relax-modversions.patch` 放宽 `check_version()` 的 modversion CRC 校验（MIUI 私有内核树与开源 drop 的结构体布局不同，CRC 永远对不上，不放宽则 wlan/exfat 等全部拒绝加载）
+- **修厂商模块加载**：`patches/0007-module-relax-modversions.patch` 放宽 `check_version()` 的 modversion CRC 校验（MIUI 私有内核树与开源 drop 的结构体布局不同，CRC 永远对不上，不放宽则 wlan/exfat 等全部拒绝加载）- **miui-12.5.2 分支（官方稳定版）**：ramdisk/boot 头换官方线刷包 `images/boot.img` 实物（ramdisk 796434B、os_version 335544652、cmdline 不带 permissive），去掉 fsmgr patch（官方 dtb 本来就是 `wait,verify`），workflow 分支名动态化。**实机验证：官方 ROM 保持 SELinux Enforcing 下 SukiSU+SUSFS 正常初始化，音频/WiFi/稳定性全部通过**

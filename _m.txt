@@ -1,8 +1,6 @@
-feat(branch): 新增 miui-12.5.2 分支，适配官方 V12.5.2.0.QEACNXM 线刷包
+docs(miui-12.5.2): 补实机验证结果与已知问题
 
-官方稳定版与 Simplicity dev 的差异：
-- 原厂内核 4.9.186-perf-g10af704（2021-10-28），config 与开源树 defconfig 只差 21 项
-- ramdisk / boot 头换成官方线刷包 images/boot.img 实物（ramdisk 796434 字节、
-  os_version 335544652、cmdline 不带 permissive）
-- 官方 dtb 的 fsmgr_flags 本来就是 wait,verify，删除 0006（Simplicity 专用）
-- workflow 里的分支名改为 ${{ github.ref_name }}，两个分支共用
+- 实机验证：官方 12.5.2 保持 SELinux Enforcing，KSU extension + SUSFS 正常，
+  avc denied 8 条无 ksu/susfs 相关；声卡注册、audioserver 仅 boot 阶段 1 次重启
+- fsmgr 章节改为说明本分支为何不需要 0006
+- 已知问题补 Manager 安装限制（MIUI USB 调试安全设置）、vendor 音频模块被拒
